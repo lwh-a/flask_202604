@@ -1,9 +1,20 @@
 {% extends 'base.html' %}
-{% block content%}
+{% block content %}
 <!--    질문 목록-->
 <div class="container my-3">
-    <div class="d-flex justify-content-end mb-3">
-        <a href="{{ url_for('question.create') }}" class="btn btn-primary btn-sm">질문 등록하기</a>
+    <div class="row my-3">
+        <div class="col-md-6">
+            <a href="{{ url_for('question.create') }}" class="btn btn-primary">질문 등록하기</a>
+        </div>
+        <div class="col-md-6">
+            <div class="input-group">
+                <input type="text" id="search_kw" class="form-control"
+                    value="{{ kw or '' }}">
+                <div class="input-group-append">
+                    <button class="btn btn-outline-secondary" id="btn_search">찾기</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <table class="table table-hover">
@@ -11,18 +22,27 @@
         <tr class="table-dark">
             <th>번호</th>
             <th>제목</th>
+            <th>작성자</th>
             <th>작성일시</th>
         </tr>
         </thead>
         <tbody>
         {% if question_list %}
-        {% for question in question_list %}
+        {% for question in question_list.items %} <!--현재 페이지 해당 게시물-->
         <tr>
-            <td>{{ loop.index }}</td>
+            <td>{{ question_list.total - (question_list.page - 1) * question_list.per_page - loop.index0 }}</td>
             <td>
+                {% if question.image_path %}
+                <img src="{{ url_for('static', filename=question.image_path) }}" alt="thumnail"
+                style="width:50px; height: 50px">
+                {% endif %}
                 <a href="{{ url_for('question.detail', question_id=question.id) }}">{{ question.subject }}</a>
+                {% if question.answer_set|length > 0 %}
+                <span class="text-danger smll mx-2">[{{ question.answer_set | length }}]</span>
+                {% endif %}
             </td>
-            <td>{{ question.create_date }}</td>
+            <td>{{ question.user.username }}</td>
+            <td>{{ question.create_date | datetime}}</td>
         </tr>
         {% endfor %}
         {% else %}
@@ -32,5 +52,78 @@
         {% endif %}
         </tbody>
     </table>
+    <!--페이징처리 Start-->
+    <nav aria-label="Page navigation example">
+      <ul class="pagination justify-content-center">
+          <!--이전버튼처리-->
+          {% if question_list.has_prev %}
+          <li class="page-item">
+              <a class="page-link" href="?page={{ question_list.prev_num }}">이전</a>
+          </li>
+          {% else %}
+          <li class="page-item disabled">
+              <a class="page-link" href="javascript:void(0)">이전</a>
+          </li>
+          {% endif %}
+          <!--페이지번호-->
+          {% for page_num in question_list.iter_pages() %}
+          {% if page_num %}
+          {% if page_num != question_list.page %}
+          <li class="page-item">
+              <a class="page-link" href="javascript:void(0)" data-page="{{ page_num }}">{{ page_num }}</a>
+          </li>
+          {% else %}
+          <li class="page-item active">
+              <a class="page-link" href="javascript:void(0)">{{ page_num }}</a>
+          </li>
+          {% endif %}
+          {% else %}
+          <li class="disabled">
+              <a class="page-link" href="javascript:void(0)">...</a>
+          </li>
+          {% endif %}
+          {% endfor %}
+
+          <!--다음버튼처리-->
+          {% if question_list.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ question_list.next_num }}">다음</a>
+        </li>
+          {% else %}
+          <li class="page-item disabled">
+              <a class="page-link" href="javascript:void(0)">다음</a>
+          </li>
+          {% endif %}
+
+      </ul>
+    </nav>
+    <!--페이징처리 End-->
+    <form id="searchForm" action="{{ url_for('question._list') }}" method="get">
+        <input type="hidden" id="kw" name="kw" value="{{ kw or '' }}">
+        <input type="hidden" id="page" name="page" value="{{ page }}">
+    </form>
 </div>
+
+{% endblock %}
+{% block script %}
+<script>
+    const page_elements = document.querySelectorAll('.page-link');
+    page_elements.forEach(element => {
+        element.addEventListener('click', function() {
+        console.log('click')
+        const page = this.dataset.page;
+        if (page){
+            document.getElementById('page').value = this.dataset.page;
+            document.getElementById('searchForm').submit();
+            }
+        });
+    });
+
+    const btn_search = document.getElementById('btn_search');
+    btn_search.addEventListener('click', function() {
+        document.getElementById('kw').value = document.getElementById('search_kw').value;
+        document.getElementById('page').value = 1;  // 검색버튼을 클릭할 경우 1로 초기화
+        document.getElementById('searchForm').submit();
+    });
+</script>
 {% endblock %}
